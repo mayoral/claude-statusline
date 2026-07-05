@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  BATS_VERSION: "1.13.0"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Cache bats-core
+        id: cache-bats
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/bats-core
+          key: ${{ runner.os }}-bats-${{ env.BATS_VERSION }}
+
+      - name: Install bats-core
+        if: steps.cache-bats.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "v${BATS_VERSION}" \
+            https://github.com/bats-core/bats-core.git /tmp/bats-core
+          /tmp/bats-core/install.sh "$HOME/.local/bats-core"
+
+      - name: Add bats-core to PATH
+        run: echo "$HOME/.local/bats-core/bin" >> "$GITHUB_PATH"
+
+      - name: Syntax check
+        run: bash -n statusline-command.sh
+
+      - name: Run test suite
+        run: bats test/
